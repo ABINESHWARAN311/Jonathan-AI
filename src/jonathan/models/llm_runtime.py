@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import os
 import sys
 import sysconfig
@@ -13,14 +14,16 @@ class ModelUnavailableError(RuntimeError):
     """Raised when the configured local model cannot be loaded."""
 
 
-# Windows requires add_dll_directory() handles to remain alive. Keep them at
-# module scope so llama.cpp and its CUDA dependencies remain discoverable.
+# Keep Windows DLL directory registrations and loaded dependency handles alive.
 _DLL_DIRECTORY_HANDLES: list[Any] = []
+_PRELOADED_DLL_HANDLES: list[Any] = []
+_WINDOWS_DLLS_PREPARED = False
 
 
 def _prepare_windows_dll_search() -> None:
-    """Register llama.cpp and installed NVIDIA wheel DLL directories."""
-    if sys.platform != "win32":
+    """Register and preload llama.cpp's Windows DLL dependencies."""
+    global _WINDOWS_DLLS_PREPARED
+    if sys.platform != "win32" or _WINDOWS_DLLS_PREPARED:
         return
 
     purelib = Path(sysconfig.get_paths()["purelib"])
@@ -32,7 +35,6 @@ def _prepare_windows_dll_search() -> None:
         directories.append(llama_lib)
 
     if nvidia_root.is_dir():
-        # CUDA runtime, cuBLAS and NVRTC are installed as separate pip wheels.
         directories.extend(
             child / "bin"
             for child in nvidia_root.iterdir()
@@ -41,10 +43,44 @@ def _prepare_windows_dll_search() -> None:
 
     for directory in directories:
         try:
-            handle = os.add_dll_directory(str(directory))
+            _DLL_DIRECTORY_HANDLES.append(os.add_dll_directory(str(directory)))
         except OSError:
             continue
-        _DLL_DIRECTORY_HANDLES.append(handle)
+
+    # Preload external CUDA dependencies first, then llama.cpp's own DLLs.
+    # The wheel's llama.dll links against these libraries; loading llama.dll
+    # alone can fail even when every DLL is present on disk.
+    external_names = (
+        "cudart64_12.dll",
+        "cublas64_12.dll",
+        "cublasLt64_12.dll",
+        "nvrtc64_120_0.dll",
+    )
+    internal_names = (
+        "ggml-base.dll",
+        "ggml-cpu.dll",
+        "ggml.dll",
+        "ggml-cuda.dll",
+    )
+
+    def find_dll(name: str, roots: list[Path]) -> Path | None:
+        for root in roots:
+            candidate = root / name
+            if candidate.is_file():
+                return candidate
+        return None
+
+    for name in external_names:
+        path = find_dll(name, directories)
+        if path is not None:
+            _PRELOADED_DLL_HANDLES.append(ctypes.WinDLL(str(path)))
+
+    for name in internal_names:
+        path = find_dll(name, [llama_lib])
+        if path is not None:
+            _PRELOADED_DLL_HANDLES.append(ctypes.WinDLL(str(path)))
+
+    _WINDOWS_DLLS_PREPARED = True
 
 
 class LocalLLM:
@@ -65,8 +101,6 @@ class LocalLLM:
                 "to the downloaded .gguf file."
             )
 
-        # Must happen before importing llama_cpp: its Windows loader resolves
-        # llama.dll immediately during package import.
         _prepare_windows_dll_search()
         try:
             from llama_cpp import Llama
