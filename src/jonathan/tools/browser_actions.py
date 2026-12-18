@@ -44,7 +44,7 @@ class BrowserController:
                 from playwright.sync_api import sync_playwright
             except ImportError as exc:
                 raise BrowserActionError(
-                    "Browser automation is not installed. Run: python -m pip install -e ".[browser]""
+                    "Browser automation is not installed. Run: python -m pip install -e '.[browser]'"
                 ) from exc
             self.profile_dir.mkdir(parents=True, exist_ok=True)
             self._playwright = sync_playwright().start()
