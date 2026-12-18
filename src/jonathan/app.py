@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from logging.handlers import RotatingFileHandler
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from jonathan.core.browser_commands import parse_browser_command
 from jonathan.models.llm_runtime import LocalLLM, ModelUnavailableError, default_model_path
 from jonathan.tools.desktop_actions import DesktopActionError, DesktopActions
 from jonathan.tools.browser_actions import BrowserActionError, BrowserController
+from jonathan.tools.email_drafts import draft_sick_leave
 
 
 HELP_TEXT = """Commands:
@@ -23,7 +25,8 @@ HELP_TEXT = """Commands:
   status            Show Jonathan runtime status
   tasks             List saved tasks
   show <task-id>    Show task checkpoint and history
-  open <target>     Open YouTube, Google, Gmail, an allowed app, or a URL\n  task <description> Create and start a local task
+  open <target>     Open YouTube, Google, Gmail, an allowed app, or a URL
+  task <description> Create and start a local task
   pause <task-id>   Pause a running task
   resume <task-id>  Resume a paused task
   complete <task-id> Complete a running task
@@ -53,6 +56,21 @@ def configure_logging(log_dir) -> None:
     root.setLevel(logging.INFO)
 
 
+def _sick_leave_days(command: str) -> int | None:
+    text = command.casefold()
+    if "sick" not in text or "leave" not in text:
+        return None
+    match = re.search(r"(?:next\s+)?(\d{1,2})\s+days?", text)
+    return int(match.group(1)) if match else 2
+
+
+def _print_sick_leave_draft(days: int) -> None:
+    draft = draft_sick_leave(days)
+    print("Jonathan > Here's a sick-leave email draft you can edit before sending:")
+    print(f"Subject: {draft.subject}\n")
+    print(draft.body)
+
+
 async def run_shell() -> None:
     settings = Settings.load()
     settings.ensure_directories()
@@ -65,12 +83,14 @@ async def run_shell() -> None:
     print(f"Jonathan v{__version__} — NOVA foundation")
     print("Local mode. Tasks and checkpoints are saved on this device.")
     print("Local AI only. Microphone and screen capture are inactive; browser actions may use the internet.")
+    print("Browser control attaches to Chrome only when you start it with Jonathan's debugging setup.")
     print("Type 'help' to see available commands.\n")
 
     while True:
         try:
             command = await asyncio.to_thread(input, "You > ")
         except (EOFError, KeyboardInterrupt):
+            browser.close()
             print("\nJonathan > Shutting down. Your task state is saved.")
             return
 
@@ -79,11 +99,22 @@ async def run_shell() -> None:
             continue
 
         if command.lower() in {"quit", "exit"}:
+            browser.close()
             print("Jonathan > See you soon. Your task state is saved.")
             return
         if command.lower() == "help":
             print(HELP_TEXT)
             continue
+
+        # Writing tasks are local capabilities; they do not require an HR integration.
+        leave_days = _sick_leave_days(command)
+        if leave_days is not None:
+            try:
+                _print_sick_leave_draft(leave_days)
+            except ValueError as exc:
+                print(f"Jonathan > {exc}")
+            continue
+
         browser_command = parse_browser_command(command)
         if browser_command is not None:
             try:
@@ -93,9 +124,15 @@ async def run_shell() -> None:
                     result = await asyncio.to_thread(browser.play_first_youtube_result)
                 elif browser_command.action == "gmail_open":
                     result = await asyncio.to_thread(browser.open_gmail)
-                else:
+                elif browser_command.action == "gmail_open_account_menu":
                     result = await asyncio.to_thread(browser.open_google_account_menu)
-            except Exception as exc:
+                else:
+                    urls = {
+                        "youtube_open": "https://www.youtube.com/",
+                        "google_open": "https://www.google.com/",
+                    }
+                    result = await asyncio.to_thread(browser.navigate, urls[browser_command.action])
+            except (BrowserActionError, Exception) as exc:
                 print(f"Jonathan > Browser action failed: {exc}")
             else:
                 print(f"Jonathan > {result.message}")
@@ -175,8 +212,6 @@ async def run_shell() -> None:
                 print(f"Jonathan > Could not {action.lower()} task: {exc}")
             continue
 
-        # Free-form language is interpreted locally. Model output is a typed intent,
-        # never executable code; the deterministic tool layer validates actions.
         try:
             intent = await asyncio.to_thread(intent_router.parse, command)
         except ModelUnavailableError as exc:
@@ -208,7 +243,7 @@ async def run_shell() -> None:
             else:
                 print(f"Jonathan > {result.message}")
         elif intent.name == "switch_account":
-            print("Jonathan > I understand you want to switch accounts. Browser account switching is not connected yet; I will not change anything.")
+            print("Jonathan > I understand you want to switch accounts. The account menu can be opened, but automatic account selection is not enabled yet.")
         elif intent.name == "clarify":
             print(f"Jonathan > {intent.question or 'Could you clarify what you want me to do?'}")
         else:
