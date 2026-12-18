@@ -59,7 +59,7 @@ class IntentRouter:
             raise IntentParseError("The local model response must be a JSON object.")
 
         name = data.get("intent")
-        if name not in self.ALLOWED:
+        if not isinstance(name, str) or name not in self.ALLOWED:
             raise IntentParseError("The local model returned an unknown intent.")
         target = data.get("target")
         question = data.get("question")
