@@ -94,6 +94,10 @@ Runtime state is stored in a local SQLite database under the user's local applic
 
 Do not commit model weights, API tokens, browser profiles, screenshots, recordings, personal documents, or local runtime databases.
 
+## Local model setup on Windows
+
+For the tested Python 3.12 NVIDIA CUDA wheel installation and model configuration, see [Windows local model setup](docs/WINDOWS_LOCAL_MODEL_SETUP.md).
+
 ## Development roadmap
 
 1. Core architecture and local inference integration
