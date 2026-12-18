@@ -6,6 +6,8 @@ import asyncio
 import json
 import logging
 import re
+import subprocess
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from uuid import UUID
 
@@ -110,7 +112,7 @@ async def run_shell() -> None:
         leave_days = _sick_leave_days(command)
         if leave_days is not None:
             try:
-                _print_sick_leave_draft(leave_days)
+                _print_sick_leave_draft(leave_days, settings.data_dir)
             except ValueError as exc:
                 print(f"Jonathan > {exc}")
             continue
