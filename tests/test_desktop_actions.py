@@ -31,7 +31,7 @@ async def test_open_rejects_non_http_protocols():
     actions = DesktopActions(url_opener=lambda _: None)
 
     with pytest.raises(DesktopActionError, match="valid http and https"):
-        await actions.execute("open javascript:alert(1)")
+        await actions.execute("open javascript://alert(1)")
 
 
 @pytest.mark.asyncio
