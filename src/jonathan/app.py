@@ -12,8 +12,10 @@ from jonathan import __version__
 from jonathan.config import Settings
 from jonathan.core.orchestrator import Orchestrator
 from jonathan.core.intent_router import IntentParseError, IntentRouter
+from jonathan.core.browser_commands import parse_browser_command
 from jonathan.models.llm_runtime import LocalLLM, ModelUnavailableError, default_model_path
 from jonathan.tools.desktop_actions import DesktopActionError, DesktopActions
+from jonathan.tools.browser_actions import BrowserActionError, BrowserController
 
 
 HELP_TEXT = """Commands:
@@ -58,6 +60,7 @@ async def run_shell() -> None:
     logging.getLogger(__name__).info("Jonathan starting; database=%s", settings.database_path)
     orchestrator = Orchestrator(database_path=settings.database_path)
     intent_router = IntentRouter(LocalLLM(default_model_path()))
+    browser = BrowserController()
 
     print(f"Jonathan v{__version__} — NOVA foundation")
     print("Local mode. Tasks and checkpoints are saved on this device.")
@@ -81,7 +84,38 @@ async def run_shell() -> None:
         if command.lower() == "help":
             print(HELP_TEXT)
             continue
+        browser_command = parse_browser_command(command)
+        if browser_command is not None:
+            try:
+                if browser_command.action == "youtube_search":
+                    result = await asyncio.to_thread(browser.search_youtube, browser_command.argument or "")
+                elif browser_command.action == "youtube_play_first":
+                    result = await asyncio.to_thread(browser.play_first_youtube_result)
+                elif browser_command.action == "gmail_open":
+                    result = await asyncio.to_thread(browser.open_gmail)
+                else:
+                    result = await asyncio.to_thread(browser.open_google_account_menu)
+            except (BrowserActionError, OSError, Exception) as exc:
+                print(f"Jonathan > Browser action failed: {exc}")
+            else:
+                print(f"Jonathan > {result.message}")
+            continue
+
         if command.lower().startswith("open "):
+            target = command[5:].strip().casefold()
+            if target in {"youtube", "gmail", "google"}:
+                urls = {
+                    "youtube": "https://www.youtube.com/",
+                    "gmail": "https://mail.google.com/",
+                    "google": "https://www.google.com/",
+                }
+                try:
+                    result = await asyncio.to_thread(browser.navigate, urls[target])
+                except Exception as exc:
+                    print(f"Jonathan > Could not open {target}: {exc}")
+                else:
+                    print(f"Jonathan > {result.message}")
+                continue
             try:
                 result = await DesktopActions().execute(command)
             except (DesktopActionError, OSError, FileNotFoundError) as exc:
@@ -153,6 +187,20 @@ async def run_shell() -> None:
             continue
 
         if intent.name == "open" and intent.target:
+            target = intent.target.casefold()
+            if target in {"youtube", "gmail", "google"}:
+                urls = {
+                    "youtube": "https://www.youtube.com/",
+                    "gmail": "https://mail.google.com/",
+                    "google": "https://www.google.com/",
+                }
+                try:
+                    result = await asyncio.to_thread(browser.navigate, urls[target])
+                except Exception as exc:
+                    print(f"Jonathan > Could not open target: {exc}")
+                else:
+                    print(f"Jonathan > {result.message}")
+                continue
             try:
                 result = await DesktopActions().execute(f"open {intent.target}")
             except (DesktopActionError, OSError) as exc:
