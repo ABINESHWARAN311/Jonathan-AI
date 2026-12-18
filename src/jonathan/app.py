@@ -95,7 +95,7 @@ async def run_shell() -> None:
                     result = await asyncio.to_thread(browser.open_gmail)
                 else:
                     result = await asyncio.to_thread(browser.open_google_account_menu)
-            except (BrowserActionError, OSError, Exception) as exc:
+            except Exception as exc:
                 print(f"Jonathan > Browser action failed: {exc}")
             else:
                 print(f"Jonathan > {result.message}")
