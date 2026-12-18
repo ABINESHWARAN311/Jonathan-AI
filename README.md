@@ -118,10 +118,13 @@ Install the optional browser dependency in the project environment:
 python -m pip install -e ".[browser]"
 ```
 
-Jonathan uses the installed Chrome application with a separate local browser profile at
-`D:\Jonathan\browser-profile`. This keeps the automation session persistent between
-commands without reading or exporting cookies/passwords from your everyday Chrome profile.
-The first launch may require signing into websites in this dedicated profile.
+Jonathan uses the installed Chrome application with the existing local Chrome user-data
+profile by default (`%LOCALAPPDATA%\Google\Chrome\User Data`, profile `Default`).
+Close all Chrome windows before starting Jonathan so Chrome can open that profile without
+a profile-lock conflict. Jonathan does not extract or export passwords or cookies. If your
+signed-in Chrome profile has a different name, set `JONATHAN_CHROME_PROFILE` (for example,
+`Profile 1`) before launching Jonathan. You can override the user-data directory with
+`JONATHAN_BROWSER_PROFILE`.
 
 Supported preview commands:
 - `open youtube` / `open gmail`: navigate the same Jonathan browser tab.
