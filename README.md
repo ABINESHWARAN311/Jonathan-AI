@@ -60,7 +60,6 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - `tasks` — list saved tasks
 - `open youtube`, `open gmail`, `open chrome`, or `open <URL>` — launch an approved destination
 - `show <task-id>` — inspect a task's checkpoint and history
-- `show <task-id>` — inspect a task's checkpoint and history
 - `quit` — exit Jonathan
 
 ## Run tests
