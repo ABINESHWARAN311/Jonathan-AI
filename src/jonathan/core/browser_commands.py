@@ -12,13 +12,17 @@ class BrowserCommand:
 
 
 def parse_browser_command(text: str) -> BrowserCommand | None:
-    value = " ".join(text.strip().casefold().split())
-    if value.startswith("search ") and ("youtube" in value[:24] or "youtube" not in value):
-        query = text.strip()[len("search "):].strip()
-        if query.casefold().startswith("youtube for "):
-            query = query[len("youtube for "):].strip()
-        if query:
-            return BrowserCommand("youtube_search", query)
+    raw = text.strip()
+    value = " ".join(raw.casefold().split())
+
+    # Accept natural variants without sending filler words into the search query.
+    for prefix in ("search for ", "search youtube for ", "search youtube ", "search "):
+        if value.startswith(prefix):
+            query = raw[len(prefix):].strip()
+            if query:
+                return BrowserCommand("youtube_search", query)
+            return None
+
     if value in {
         "play the first video",
         "play first video",
@@ -26,6 +30,7 @@ def parse_browser_command(text: str) -> BrowserCommand | None:
         "open the first video",
     }:
         return BrowserCommand("youtube_play_first")
+
     if value in {
         "open my gmail",
         "open gmail",
@@ -33,6 +38,7 @@ def parse_browser_command(text: str) -> BrowserCommand | None:
         "open my email",
     }:
         return BrowserCommand("gmail_open")
+
     if value in {
         "open my gmail and switch to my 2nd account",
         "open gmail and switch to my 2nd account",
@@ -40,4 +46,5 @@ def parse_browser_command(text: str) -> BrowserCommand | None:
         "switch to my second gmail account",
     }:
         return BrowserCommand("gmail_open_account_menu")
+
     return None
