@@ -1,9 +1,7 @@
-from uuid import UUID
-
 import pytest
 
 from jonathan.core.events import EventBus, EventType
-from jonathan.core.task_manager import TaskManager, TaskStateError, TaskStatus
+from jonathan.core.task_manager import Task, TaskManager, TaskStateError, TaskStatus
 from jonathan.core.task_store import SQLiteTaskStore
 
 
