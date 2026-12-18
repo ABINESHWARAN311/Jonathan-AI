@@ -47,9 +47,6 @@ def _prepare_windows_dll_search() -> None:
         except OSError:
             continue
 
-    # Preload external CUDA dependencies first, then llama.cpp's own DLLs.
-    # The wheel's llama.dll links against these libraries; loading llama.dll
-    # alone can fail even when every DLL is present on disk.
     external_names = (
         "cudart64_12.dll",
         "cublas64_12.dll",
@@ -146,5 +143,9 @@ def default_model_path() -> Path:
     if override:
         return Path(override).expanduser()
     model_dir = Path(os.environ.get("JONATHAN_MODEL_DIR", "D:/Jonathan/models"))
-    filename = "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
-    return model_dir / filename
+    return (
+        model_dir
+        / "reasoning"
+        / "qwen3-4b-instruct"
+        / "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+    )
