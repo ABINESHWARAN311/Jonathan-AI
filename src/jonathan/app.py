@@ -78,6 +78,14 @@ async def run_shell() -> None:
         if command.lower() == "help":
             print(HELP_TEXT)
             continue
+        if command.lower().startswith("open "):
+            try:
+                result = await DesktopActions().execute(command)
+            except (DesktopActionError, OSError, FileNotFoundError) as exc:
+                print(f"Jonathan > Could not open target: {exc}")
+            else:
+                print(f"Jonathan > {result.message}")
+            continue
         if command.lower() == "status":
             print(f"Jonathan > {orchestrator.describe_status()}")
             continue
