@@ -21,6 +21,9 @@ dev = [
 local-llm = [
   "llama-cpp-python>=0.3.8",
 ]
+browser = [
+  "playwright>=1.50",
+]
 
 [project.scripts]
 jonathan = "jonathan.app:main"
