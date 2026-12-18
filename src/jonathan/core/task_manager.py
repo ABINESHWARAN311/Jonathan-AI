@@ -1,14 +1,17 @@
-"""In-memory task lifecycle with pause, resume, and checkpoint support."""
+"""Persistent task lifecycle with pause, resume, and checkpoint support."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 from jonathan.core.events import Event, EventBus, EventType
+
+if TYPE_CHECKING:
+    from jonathan.core.task_store import SQLiteTaskStore
 
 
 def utc_now() -> datetime:
@@ -41,9 +44,23 @@ class TaskStateError(RuntimeError):
 
 
 class TaskManager:
-    def __init__(self, event_bus: EventBus) -> None:
+    def __init__(
+        self, event_bus: EventBus, store: SQLiteTaskStore | None = None
+    ) -> None:
         self._event_bus = event_bus
+        self._store = store
         self._tasks: dict[UUID, Task] = {}
+        if self._store is not None:
+            for task in self._store.load_all():
+                if task.status == TaskStatus.RUNNING:
+                    task.status = TaskStatus.PAUSED
+                    task.updated_at = utc_now()
+                    task.history.append(
+                        "Recovered after application restart; paused safely. "
+                        "Review the checkpoint before resuming."
+                    )
+                    self._store.save(task)
+                self._tasks[task.task_id] = task
 
     @property
     def tasks(self) -> tuple[Task, ...]:
@@ -61,17 +78,27 @@ class TaskManager:
             raise ValueError("Task title cannot be empty.")
         task = Task(title=cleaned)
         self._tasks[task.task_id] = task
+        self._persist(task)
         await self._emit(EventType.TASK_CREATED, task)
         return task
 
     async def start(self, task_id: UUID) -> Task:
         task = self.get(task_id)
-        if task.status not in (TaskStatus.PENDING, TaskStatus.PAUSED):
-            raise TaskStateError(f"Cannot start a task in state '{task.status}'.")
+        previous_status = task.status
+        if previous_status not in (TaskStatus.PENDING, TaskStatus.PAUSED):
+            raise TaskStateError(f"Cannot start a task in state '{previous_status}'.")
         task.status = TaskStatus.RUNNING
         task.updated_at = utc_now()
-        task.history.append("Task started or resumed.")
-        await self._emit(EventType.TASK_RESUMED if len(task.history) > 1 else EventType.TASK_STARTED, task)
+        task.history.append(
+            "Task resumed." if previous_status == TaskStatus.PAUSED else "Task started."
+        )
+        self._persist(task)
+        event_type = (
+            EventType.TASK_RESUMED
+            if previous_status == TaskStatus.PAUSED
+            else EventType.TASK_STARTED
+        )
+        await self._emit(event_type, task)
         return task
 
     async def pause(self, task_id: UUID, reason: str = "Paused by user.") -> Task:
@@ -81,6 +108,7 @@ class TaskManager:
         task.status = TaskStatus.PAUSED
         task.updated_at = utc_now()
         task.history.append(reason)
+        self._persist(task)
         await self._emit(EventType.TASK_PAUSED, task, {"reason": reason})
         return task
 
@@ -91,6 +119,7 @@ class TaskManager:
         task.checkpoint = dict(data)
         task.updated_at = utc_now()
         task.history.append("Checkpoint saved.")
+        self._persist(task)
         await self._emit(EventType.TASK_CHECKPOINTED, task)
         return task
 
@@ -101,18 +130,26 @@ class TaskManager:
         task.status = TaskStatus.COMPLETED
         task.updated_at = utc_now()
         task.history.append("Task completed.")
+        self._persist(task)
         await self._emit(EventType.TASK_COMPLETED, task)
         return task
 
     async def cancel(self, task_id: UUID, reason: str = "Cancelled by user.") -> Task:
+        if not reason.strip():
+            raise ValueError("Cancellation reason cannot be empty.")
         task = self.get(task_id)
         if task.status in (TaskStatus.COMPLETED, TaskStatus.CANCELLED, TaskStatus.FAILED):
             raise TaskStateError(f"Cannot cancel a task in state '{task.status}'.")
         task.status = TaskStatus.CANCELLED
         task.updated_at = utc_now()
         task.history.append(reason)
+        self._persist(task)
         await self._emit(EventType.TASK_CANCELLED, task, {"reason": reason})
         return task
+
+    def _persist(self, task: Task) -> None:
+        if self._store is not None:
+            self._store.save(task)
 
     async def _emit(
         self, event_type: EventType, task: Task, extra: dict[str, Any] | None = None
