@@ -18,6 +18,9 @@ dev = [
   "pytest-asyncio>=0.23",
   "ruff>=0.5",
 ]
+local-llm = [
+  "llama-cpp-python>=0.3.8",
+]
 
 [project.scripts]
 jonathan = "jonathan.app:main"
