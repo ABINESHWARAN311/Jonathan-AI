@@ -6,14 +6,12 @@ existing Chrome cookies or passwords. The same page is reused between commands.
 
 from __future__ import annotations
 
-import asyncio
 import os
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote_plus
 
-from playwright.sync_api import BrowserContext, Page, TimeoutError as PlaywrightTimeoutError
-from playwright.sync_api import sync_playwright
+from typing import Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,14 +32,20 @@ class BrowserController:
             os.environ.get("JONATHAN_BROWSER_PROFILE", "D:/Jonathan/browser-profile")
         )
         self._playwright = None
-        self._context: BrowserContext | None = None
-        self._page: Page | None = None
+        self._context: Any | None = None
+        self._page: Any | None = None
 
-    def _ensure_page(self) -> Page:
+    def _ensure_page(self) -> Any:
         if self._page is not None and not self._page.is_closed():
             return self._page
 
         if self._context is None:
+            try:
+                from playwright.sync_api import sync_playwright
+            except ImportError as exc:
+                raise BrowserActionError(
+                    "Browser automation is not installed. Run: python -m pip install -e ".[browser]""
+                ) from exc
             self.profile_dir.mkdir(parents=True, exist_ok=True)
             self._playwright = sync_playwright().start()
             try:
@@ -84,7 +88,7 @@ class BrowserController:
             first.wait_for(state="visible", timeout=12_000)
             first.click()
             page.wait_for_load_state("domcontentloaded", timeout=12_000)
-        except PlaywrightTimeoutError as exc:
+        except Exception as exc:
             raise BrowserActionError("I couldn't find a playable first video in the current results.") from exc
         return BrowserResult("Opened the first YouTube search result.", page.url)
 
@@ -109,7 +113,7 @@ class BrowserController:
                     "Opened the Google account menu. I need to verify the available account choices before switching.",
                     page.url,
                 )
-            except PlaywrightTimeoutError:
+            except Exception:
                 continue
         raise BrowserActionError(
             "I opened Gmail, but couldn't identify the Google account menu. "
