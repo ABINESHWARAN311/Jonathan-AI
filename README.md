@@ -44,6 +44,10 @@ py -3.12 -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev,local-llm]"
 
+# If your model was installed in the standard location, no extra setting is needed.
+# Otherwise, point Jonathan at the GGUF file:
+$env:JONATHAN_MODEL_PATH = "D:\\Jonathan\\models\\Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf"
+
 python -m jonathan
 ```
 
@@ -86,7 +90,7 @@ tests/
 
 ## Data and privacy
 
-Runtime state is stored in a local SQLite database under the user's local application data directory (or the path selected through `JONATHAN_DATA_DIR`). Logs rotate locally in the same data directory. Running tasks are paused on startup so no interrupted action is automatically replayed. No microphone or screen capture is started by this foundation. No network connection or external AI API is used by the current code.
+Runtime state is stored in a local SQLite database under the user's local application data directory (or the path selected through `JONATHAN_DATA_DIR`). Logs rotate locally in the same data directory. Running tasks are paused on startup so no interrupted action is automatically replayed. No microphone or screen capture is started by this foundation. Model inference is local; opening websites naturally uses the user's internet connection. No hosted AI inference API is called.
 
 Do not commit model weights, API tokens, browser profiles, screenshots, recordings, personal documents, or local runtime databases.
 
