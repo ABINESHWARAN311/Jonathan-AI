@@ -113,7 +113,7 @@ class DesktopActions:
 
     @staticmethod
     def _looks_like_url(value: str) -> bool:
-        return value.casefold().startswith(("https://", "http://", "www.")) or "." in value
+        return "://" in value or value.casefold().startswith(("https://", "http://", "www.")) or "." in value
 
     @staticmethod
     def _normalize_url(value: str) -> str:
