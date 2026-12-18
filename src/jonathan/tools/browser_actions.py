@@ -1,14 +1,15 @@
-"""User-visible browser automation through an explicitly enabled Chrome CDP session.
+"""Persistent, user-visible Chrome automation using a dedicated NOVA profile.
 
-Jonathan never attempts to open the user's live Chrome profile as a second
-persistent browser. The user starts Chrome with remote debugging enabled;
-Jonathan then attaches to that already-running session.
+The dedicated profile avoids locking or reading the user's everyday Chrome profile.
+Sign in to Google once in the NOVA-controlled Chrome window; that session is retained
+between Jonathan runs.
 """
 
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import quote_plus
 from typing import Any
 
@@ -24,12 +25,14 @@ class BrowserActionError(RuntimeError):
 
 
 class BrowserController:
-    """Attach to one user-started Chrome session and reuse its active page."""
+    """Own one persistent NOVA Chrome profile and reuse its active page."""
 
-    def __init__(self, cdp_url: str | None = None) -> None:
-        self.cdp_url = cdp_url or os.environ.get("JONATHAN_CDP_URL", "http://127.0.0.1:9222")
+    def __init__(self, profile_dir: Path | None = None) -> None:
+        default_profile = Path(os.environ.get("JONATHAN_DATA_DIR", "D:/Jonathan")) / "browser-profile"
+        self.profile_dir = profile_dir or Path(
+            os.environ.get("JONATHAN_BROWSER_PROFILE", str(default_profile))
+        )
         self._playwright = None
-        self._browser: Any | None = None
         self._context: Any | None = None
         self._page: Any | None = None
 
@@ -37,7 +40,7 @@ class BrowserController:
         if self._page is not None and not self._page.is_closed():
             return self._page
 
-        if self._browser is None:
+        if self._context is None:
             try:
                 from playwright.sync_api import sync_playwright
             except ImportError as exc:
@@ -45,31 +48,34 @@ class BrowserController:
                     "Browser automation is not installed. Run: python -m pip install -e '.[browser]'"
                 ) from exc
 
+            self.profile_dir.mkdir(parents=True, exist_ok=True)
             self._playwright = sync_playwright().start()
             try:
-                self._browser = self._playwright.chromium.connect_over_cdp(self.cdp_url)
+                self._context = self._playwright.chromium.launch_persistent_context(
+                    user_data_dir=str(self.profile_dir),
+                    channel="chrome",
+                    headless=False,
+                    no_viewport=True,
+                    args=["--start-maximized"],
+                )
             except Exception as exc:
                 self._playwright.stop()
                 self._playwright = None
                 raise BrowserActionError(
-                    "I couldn't connect to your existing Chrome session. Start Chrome with "
-                    "remote debugging enabled on port 9222, then retry. "
-                    "I won't launch a second copy of your personal profile. "
-                    f"Connection detail: {exc}"
+                    "I couldn't start the NOVA browser profile. Close any other Jonathan "
+                    "browser window and retry. This is a separate profile from your everyday "
+                    "Chrome profile; sign in to Google once here to keep that session for next time. "
+                    f"Details: {exc}"
                 ) from exc
 
-        contexts = self._browser.contexts
-        if not contexts:
-            raise BrowserActionError("Chrome is connected, but it has no available browser context.")
-        self._context = contexts[0]
         pages = self._context.pages
-        self._page = pages[-1] if pages else self._context.new_page()
+        self._page = pages[0] if pages else self._context.new_page()
         return self._page
 
     def navigate(self, url: str) -> BrowserResult:
         page = self._ensure_page()
         page.goto(url, wait_until="domcontentloaded")
-        return BrowserResult(f"Navigated your connected Chrome tab to {url}.", page.url)
+        return BrowserResult(f"Navigated the NOVA Chrome tab to {url}.", page.url)
 
     def search_youtube(self, query: str) -> BrowserResult:
         query = query.strip()
@@ -123,10 +129,10 @@ class BrowserController:
         )
 
     def close(self) -> None:
-        # CDP connection is owned by the user. Disconnect without closing Chrome.
+        if self._context is not None:
+            self._context.close()
+        self._context = None
+        self._page = None
         if self._playwright is not None:
             self._playwright.stop()
         self._playwright = None
-        self._browser = None
-        self._context = None
-        self._page = None
