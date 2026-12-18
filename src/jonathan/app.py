@@ -18,7 +18,7 @@ from jonathan.core.intent_router import IntentParseError, IntentRouter
 from jonathan.core.browser_commands import parse_browser_command
 from jonathan.models.llm_runtime import LocalLLM, ModelUnavailableError, default_model_path
 from jonathan.tools.desktop_actions import DesktopActionError, DesktopActions
-from jonathan.tools.browser_actions import BrowserActionError, BrowserController
+from jonathan.tools.browser_actions import BrowserController
 from jonathan.tools.email_drafts import draft_sick_leave
 
 
