@@ -3,12 +3,48 @@
 from __future__ import annotations
 
 import os
+import sys
+import sysconfig
 from pathlib import Path
 from typing import Any
 
 
 class ModelUnavailableError(RuntimeError):
     """Raised when the configured local model cannot be loaded."""
+
+
+# Windows requires add_dll_directory() handles to remain alive. Keep them at
+# module scope so llama.cpp and its CUDA dependencies remain discoverable.
+_DLL_DIRECTORY_HANDLES: list[Any] = []
+
+
+def _prepare_windows_dll_search() -> None:
+    """Register llama.cpp and installed NVIDIA wheel DLL directories."""
+    if sys.platform != "win32":
+        return
+
+    purelib = Path(sysconfig.get_paths()["purelib"])
+    llama_lib = purelib / "llama_cpp" / "lib"
+    nvidia_root = purelib / "nvidia"
+
+    directories: list[Path] = []
+    if llama_lib.is_dir():
+        directories.append(llama_lib)
+
+    if nvidia_root.is_dir():
+        # CUDA runtime, cuBLAS and NVRTC are installed as separate pip wheels.
+        directories.extend(
+            child / "bin"
+            for child in nvidia_root.iterdir()
+            if child.is_dir() and (child / "bin").is_dir()
+        )
+
+    for directory in directories:
+        try:
+            handle = os.add_dll_directory(str(directory))
+        except OSError:
+            continue
+        _DLL_DIRECTORY_HANDLES.append(handle)
 
 
 class LocalLLM:
@@ -28,12 +64,17 @@ class LocalLLM:
                 f"Local model not found: {self.model_path}. Set JONATHAN_MODEL_PATH "
                 "to the downloaded .gguf file."
             )
+
+        # Must happen before importing llama_cpp: its Windows loader resolves
+        # llama.dll immediately during package import.
+        _prepare_windows_dll_search()
         try:
             from llama_cpp import Llama
-        except ImportError as exc:
+        except (ImportError, OSError, RuntimeError) as exc:
             raise ModelUnavailableError(
-                "The local inference runtime is not installed. Install it with "
-                "'python -m pip install -e .[local-llm]'."
+                "Could not load llama-cpp-python. On Windows, verify that its "
+                "CUDA wheel and NVIDIA runtime DLLs are installed. "
+                f"Underlying error: {exc}"
             ) from exc
 
         try:
