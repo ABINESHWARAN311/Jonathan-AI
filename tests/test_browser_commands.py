@@ -61,3 +61,11 @@ def test_open_title_in_youtube_becomes_search():
     assert command is not None
     assert command.action == "youtube_search"
     assert command.argument == "love bite trailer"
+
+
+
+def test_search_query_with_trailing_youtube_destination():
+    command = parse_browser_command("search for pari erum perumal in youtube")
+    assert command is not None
+    assert command.action == "youtube_search"
+    assert command.argument == "pari erum perumal"
