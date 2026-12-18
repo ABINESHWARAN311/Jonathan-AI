@@ -1,0 +1,97 @@
+# Jonathan
+
+**NOVA — one assistant, many specialists, one unified experience.**
+
+Jonathan is a privacy-first, local-first Windows desktop AI assistant. The long-term goal is to combine voice interaction, screen understanding, browser and desktop workflows, research, and document creation behind one unified assistant.
+
+## Project principles
+
+- Local inference by default. No hosted AI inference APIs.
+- Explicit, visible control over microphone, screen capture, and automation.
+- A deterministic permission gateway sits between the language model and every action.
+- Long-running tasks are checkpointed so interruptions can be handled without starting over.
+- Specialists are logical agents coordinated by Jonathan; we do not run a separate LLM for every agent.
+
+## Current status
+
+This repository contains the first runnable foundation:
+
+- Python package and command-line entry point
+- Typed asynchronous event bus
+- Task lifecycle with pause, resume, cancellation, and checkpoints
+- Basic orchestrator and interactive shell
+- Unit tests and CI workflow
+
+Voice, local model runtimes, the Windows HUD, screen perception, and browser automation will be added in later milestones.
+
+## Requirements
+
+- Windows 10/11 (development can also run on other platforms)
+- Python 3.12+
+- Git
+
+## Quick start (Windows PowerShell)
+
+```powershell
+git clone https://github.com/ABINESHWARAN311/Jonathan-AI.git
+cd Jonathan-AI
+
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+
+python -m jonathan
+```
+
+If PowerShell blocks virtual-environment activation, run:
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+## Commands in the first-run shell
+
+- `help` — list commands
+- `status` — show runtime and task status
+- `tasks` — list known tasks
+- `quit` — exit Jonathan
+
+## Run tests
+
+```powershell
+python -m pytest
+```
+
+## Repository layout
+
+```text
+src/jonathan/
+  app.py                 # Application entry point and shell
+  config.py              # Local configuration
+  core/
+    events.py            # Typed event bus
+    task_manager.py      # Checkpointable task lifecycle
+    orchestrator.py      # Jonathan's coordination layer
+tests/
+.github/workflows/
+```
+
+## Data and privacy
+
+Runtime state is stored under the user's local application data directory (or the path selected through `JONATHAN_DATA_DIR`). No microphone or screen capture is started by this foundation. No network connection or external AI API is used by the current code.
+
+Do not commit model weights, API tokens, browser profiles, screenshots, recordings, personal documents, or local runtime databases.
+
+## Development roadmap
+
+1. Core architecture and local inference integration
+2. Wake-word, speech recognition, and speech output
+3. Windows tray app and floating HUD
+4. User-controlled screen perception and OCR
+5. Browser and desktop automation behind permissions
+6. Research, productivity, and course-capture workflows
+7. Security hardening, recovery, and Windows packaging
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the initial design.
