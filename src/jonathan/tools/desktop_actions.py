@@ -84,7 +84,7 @@ class DesktopActions:
         shortcut = URL_SHORTCUTS.get(target.casefold())
         if shortcut:
             self._url_opener(shortcut)
-            return ActionResult(True, f"Opened {target}.", shortcut)
+            return ActionResult(True, f"Opening {target} in your default browser.", shortcut)
 
         if self._looks_like_url(target):
             url = self._normalize_url(target)
