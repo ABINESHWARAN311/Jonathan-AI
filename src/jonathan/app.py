@@ -11,6 +11,8 @@ from uuid import UUID
 from jonathan import __version__
 from jonathan.config import Settings
 from jonathan.core.orchestrator import Orchestrator
+from jonathan.core.intent_router import IntentParseError, IntentRouter
+from jonathan.models.llm_runtime import LocalLLM, ModelUnavailableError, default_model_path
 from jonathan.tools.desktop_actions import DesktopActionError, DesktopActions
 
 
@@ -55,6 +57,7 @@ async def run_shell() -> None:
     configure_logging(settings.log_dir)
     logging.getLogger(__name__).info("Jonathan starting; database=%s", settings.database_path)
     orchestrator = Orchestrator(database_path=settings.database_path)
+    intent_router = IntentRouter(LocalLLM(default_model_path()))
 
     print(f"Jonathan v{__version__} — NOVA foundation")
     print("Local mode. Tasks and checkpoints are saved on this device.")
@@ -138,7 +141,30 @@ async def run_shell() -> None:
                 print(f"Jonathan > Could not {action.lower()} task: {exc}")
             continue
 
-        print("Jonathan > I don't have that capability yet. Type 'help' for supported commands.")
+        # Free-form language is interpreted locally. Model output is a typed intent,
+        # never executable code; the deterministic tool layer validates actions.
+        try:
+            intent = await asyncio.to_thread(intent_router.parse, command)
+        except ModelUnavailableError as exc:
+            print(f"Jonathan > Local language model unavailable: {exc}")
+            continue
+        except IntentParseError as exc:
+            print(f"Jonathan > I could not safely interpret that request: {exc}")
+            continue
+
+        if intent.name == "open" and intent.target:
+            try:
+                result = await DesktopActions().execute(f"open {intent.target}")
+            except (DesktopActionError, OSError) as exc:
+                print(f"Jonathan > I understood the request, but could not perform it: {exc}")
+            else:
+                print(f"Jonathan > {result.message}")
+        elif intent.name == "switch_account":
+            print("Jonathan > I understand you want to switch accounts. Browser account switching is not connected yet; I will not change anything.")
+        elif intent.name == "clarify":
+            print(f"Jonathan > {intent.question or 'Could you clarify what you want me to do?'}")
+        else:
+            print(f"Jonathan > I understood the request, but that capability is not available yet. {intent.explanation or ''}".rstrip())
 
 
 def main() -> None:
