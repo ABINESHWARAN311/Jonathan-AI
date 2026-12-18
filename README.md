@@ -64,7 +64,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - `tasks` — list saved tasks
 - `open youtube`, `open gmail in chrome`, `search for <query>`, or `open <title> in youtube` — route common browser requests
 - `open my gmail and switch to another account` — open the Google account menu; selecting an account is not automated yet
-- `sick leave for next 2 days` — generate a local editable email draft
+- `sick leave for next 2 days` — generate a local editable email draft, save it under the local `drafts` folder, and open it in Notepad
 - Free-form requests — interpreted by the local GGUF model when installed; only supported, validated actions execute
 - `show <task-id>` — inspect a task's checkpoint and history
 - `quit` — exit Jonathan
