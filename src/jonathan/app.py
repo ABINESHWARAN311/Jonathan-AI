@@ -11,6 +11,7 @@ from uuid import UUID
 from jonathan import __version__
 from jonathan.config import Settings
 from jonathan.core.orchestrator import Orchestrator
+from jonathan.tools.desktop_actions import DesktopActionError, DesktopActions
 
 
 HELP_TEXT = """Commands:
@@ -18,7 +19,7 @@ HELP_TEXT = """Commands:
   status            Show Jonathan runtime status
   tasks             List saved tasks
   show <task-id>    Show task checkpoint and history
-  task <description> Create and start a local task
+  open <target>     Open YouTube, Google, Gmail, an allowed app, or a URL\n  task <description> Create and start a local task
   pause <task-id>   Pause a running task
   resume <task-id>  Resume a paused task
   complete <task-id> Complete a running task
