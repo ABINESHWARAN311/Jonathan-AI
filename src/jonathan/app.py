@@ -148,7 +148,7 @@ async def run_shell() -> None:
                         "google_open": "https://www.google.com/",
                     }
                     result = await asyncio.to_thread(browser.navigate, urls[browser_command.action])
-            except (BrowserActionError, Exception) as exc:
+            except Exception as exc:
                 print(f"Jonathan > Browser action failed: {exc}")
             else:
                 print(f"Jonathan > {result.message}")
