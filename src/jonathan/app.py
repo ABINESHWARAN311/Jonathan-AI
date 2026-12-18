@@ -66,12 +66,26 @@ def _sick_leave_days(command: str) -> int | None:
     return int(match.group(1)) if match else 2
 
 
-def _print_sick_leave_draft(days: int) -> None:
+def _print_sick_leave_draft(days: int, data_dir) -> None:
     draft = draft_sick_leave(days)
     print("Jonathan > Here's a sick-leave email draft you can edit before sending:")
-    print(f"Subject: {draft.subject}\n")
+    print(f"Subject: {draft.subject}\\n")
     print(draft.body)
 
+    # Save a uniquely named local text draft and open it in Notepad on Windows.
+    drafts_dir = data_dir / "drafts"
+    drafts_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    draft_path = drafts_dir / f"sick_leave_{stamp}.txt"
+    draft_path.write_text(
+        f"Subject: {draft.subject}\\n\\n{draft.body}\\n",
+        encoding="utf-8",
+    )
+    print(f"Jonathan > Saved your draft locally: {draft_path}")
+    try:
+        subprocess.Popen(["notepad.exe", str(draft_path)], close_fds=True)
+    except OSError:
+        print("Jonathan > I couldn't launch Notepad automatically, but the draft file is saved.")
 
 async def run_shell() -> None:
     settings = Settings.load()
@@ -85,7 +99,7 @@ async def run_shell() -> None:
     print(f"Jonathan v{__version__} — NOVA foundation")
     print("Local mode. Tasks and checkpoints are saved on this device.")
     print("Local AI only. Microphone and screen capture are inactive; browser actions may use the internet.")
-    print("Browser control attaches to Chrome only when you start it with Jonathan's debugging setup.")
+    print("Browser control uses a separate persistent NOVA Chrome profile; sign in once there to retain your session.")
     print("Type 'help' to see available commands.\n")
 
     while True:
