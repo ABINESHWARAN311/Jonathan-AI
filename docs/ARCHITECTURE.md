@@ -18,7 +18,13 @@ Orchestrator ---- EventBus
    v
 TaskManager
    |
-   +--> task state + checkpoint
+   +--> TaskManager
+           |
+           v
+      SQLiteTaskStore
+           |
+           v
+    jonathan.sqlite3
 ```
 
 ## Task lifecycle
@@ -31,7 +37,7 @@ PENDING -> RUNNING <-> PAUSED
               +----> FAILED
 ```
 
-Every task has a stable UUID, status, current step, checkpoint data, and history. The first milestone keeps tasks in memory. A later milestone will persist task state to SQLite and restore unfinished tasks at startup.
+Every task has a stable UUID, status, current step, checkpoint data, timestamps, and history. Task records are persisted transactionally to a versioned SQLite database. The store uses WAL mode and a busy timeout for resilient local access.\n\nOn startup, any task left in RUNNING is changed to PAUSED and receives a recovery history entry. Jonathan never automatically replays an interrupted browser or desktop action. The user reviews the saved checkpoint and explicitly resumes the task. Completed and cancelled tasks retain their terminal states.\n\nCheckpoint payloads must be JSON-compatible. The database schema is tracked with SQLite `user_version`; newer unsupported schemas fail with an actionable error rather than being overwritten. Rotating diagnostic logs are written locally under the application data directory.
 
 ## Planned layers
 
