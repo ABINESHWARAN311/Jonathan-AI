@@ -27,12 +27,16 @@ def _prepare_windows_dll_search() -> None:
         return
 
     purelib = Path(sysconfig.get_paths()["purelib"])
-    llama_lib = purelib / "llama_cpp" / "lib"
+    llama_root = purelib / "llama_cpp"
     nvidia_root = purelib / "nvidia"
 
+    # Official wheels commonly use "lib"; some Windows CUDA builds also
+    # ship a "bin" directory. Register both and keep the handles alive.
     directories: list[Path] = []
-    if llama_lib.is_dir():
-        directories.append(llama_lib)
+    for folder_name in ("bin", "lib"):
+        folder = llama_root / folder_name
+        if folder.is_dir():
+            directories.append(folder)
 
     if nvidia_root.is_dir():
         directories.extend(
@@ -52,6 +56,7 @@ def _prepare_windows_dll_search() -> None:
         "cublas64_12.dll",
         "cublasLt64_12.dll",
         "nvrtc64_120_0.dll",
+        "nvrtc64_120_0.alt.dll",
     )
     internal_names = (
         "ggml-base.dll",
@@ -73,7 +78,7 @@ def _prepare_windows_dll_search() -> None:
             _PRELOADED_DLL_HANDLES.append(ctypes.WinDLL(str(path)))
 
     for name in internal_names:
-        path = find_dll(name, [llama_lib])
+        path = find_dll(name, directories)
         if path is not None:
             _PRELOADED_DLL_HANDLES.append(ctypes.WinDLL(str(path)))
 
