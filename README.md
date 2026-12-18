@@ -109,3 +109,25 @@ For the tested Python 3.12 NVIDIA CUDA wheel installation and model configuratio
 7. Security hardening, recovery, and Windows packaging
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the initial design.
+
+## Persistent browser automation (early preview)
+
+Install the optional browser dependency in the project environment:
+
+```powershell
+python -m pip install -e ".[browser]"
+```
+
+Jonathan uses the installed Chrome application with a separate local browser profile at
+`D:\Jonathan\browser-profile`. This keeps the automation session persistent between
+commands without reading or exporting cookies/passwords from your everyday Chrome profile.
+The first launch may require signing into websites in this dedicated profile.
+
+Supported preview commands:
+- `open youtube` / `open gmail`: navigate the same Jonathan browser tab.
+- `search doomsday final trailer`: search YouTube in that tab.
+- `play the first video`: open the first video from the current YouTube results.
+- `open my gmail and switch to my 2nd account`: open Gmail's account menu; account choice
+  is not yet automated and must be verified before Jonathan can select it.
+
+This is browser DOM automation, not general screen typing or desktop-wide control yet.
