@@ -24,7 +24,7 @@ This repository contains the first runnable foundation:
 - Basic orchestrator and interactive shell
 - Unit tests and CI workflow
 
-An optional local GGUF intent-understanding layer is now wired into free-form shell requests. It loads lazily through llama.cpp; the current desktop executor still supports only allowlisted open actions. Voice, the Windows HUD, screen perception, and interactive browser automation remain future milestones.
+An optional local GGUF intent-understanding layer is wired into free-form shell requests. Deterministic browser routing handles common YouTube and Gmail phrases, and local email templates can be generated without an HR integration. The browser preview uses a dedicated persistent NOVA Chrome profile. Voice, the Windows HUD, screen perception, and broad desktop interaction remain future milestones.
 
 ## Requirements
 
@@ -62,7 +62,9 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - `help` — list commands
 - `status` — show runtime and task status
 - `tasks` — list saved tasks
-- `open youtube`, `open gmail`, `open chrome`, or `open <URL>` — launch an approved destination
+- `open youtube`, `open gmail in chrome`, `search for <query>`, or `open <title> in youtube` — route common browser requests
+- `open my gmail and switch to another account` — open the Google account menu; selecting an account is not automated yet
+- `sick leave for next 2 days` — generate a local editable email draft
 - Free-form requests — interpreted by the local GGUF model when installed; only supported, validated actions execute
 - `show <task-id>` — inspect a task's checkpoint and history
 - `quit` — exit Jonathan
@@ -118,17 +120,17 @@ Install the optional browser dependency in the project environment:
 python -m pip install -e ".[browser]"
 ```
 
-Jonathan uses the installed Chrome application with the existing local Chrome user-data
-profile by default (`%LOCALAPPDATA%\Google\Chrome\User Data`, profile `Default`).
-Close all Chrome windows before starting Jonathan so Chrome can open that profile without
-a profile-lock conflict. Jonathan does not extract or export passwords or cookies. If your
-signed-in Chrome profile has a different name, set `JONATHAN_CHROME_PROFILE` (for example,
-`Profile 1`) before launching Jonathan. You can override the user-data directory with
-`JONATHAN_BROWSER_PROFILE`.
+Jonathan opens a **separate NOVA Chrome profile** at `D:\Jonathan\browser-profile` by
+default (override it with `JONATHAN_BROWSER_PROFILE`). This avoids trying to open your
+everyday Chrome profile while it is already running and avoids copying or exporting its
+cookies and passwords. On first launch, sign in to Google inside the NOVA-controlled Chrome
+window. That sign-in is retained in the NOVA profile for future sessions. Your regular
+Chrome profile remains separate and can stay open.
 
 Supported preview commands:
-- `open youtube` / `open gmail`: navigate the same Jonathan browser tab.
-- `search doomsday final trailer`: search YouTube in that tab.
+- `open youtube` / `open gmail` / `open gmail in chrome`: navigate the same NOVA browser tab.
+- `search doomsday final trailer` / `search for doomsday`: search YouTube in that tab.
+- `open love bite trailer in youtube`: search YouTube for the title phrase.
 - `play the first video`: open the first video from the current YouTube results.
 - `open my gmail and switch to my 2nd account`: open Gmail's account menu; account choice
   is not yet automated and must be verified before Jonathan can select it.
