@@ -61,7 +61,7 @@ async def run_shell() -> None:
 
     print(f"Jonathan v{__version__} — NOVA foundation")
     print("Local mode. Tasks and checkpoints are saved on this device.")
-    print("No microphone, screen capture, or network access is active.")
+    print("Local AI only. Microphone and screen capture are inactive; browser actions may use the internet.")
     print("Type 'help' to see available commands.\n")
 
     while True:
