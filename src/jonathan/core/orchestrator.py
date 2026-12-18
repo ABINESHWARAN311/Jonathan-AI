@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from jonathan.core.events import Event, EventBus, EventType
 from jonathan.core.task_manager import Task, TaskManager
+from jonathan.core.task_store import SQLiteTaskStore
 
 
 @dataclass(slots=True)
@@ -17,11 +19,12 @@ class RuntimeStatus:
 
 
 class Orchestrator:
-    """Coordinates incoming user commands and task state."""
+    """Coordinates commands and restores persisted task state."""
 
-    def __init__(self) -> None:
+    def __init__(self, database_path: Path | None = None) -> None:
         self.events = EventBus()
-        self.tasks = TaskManager(self.events)
+        store = SQLiteTaskStore(database_path) if database_path is not None else None
+        self.tasks = TaskManager(self.events, store=store)
         self.status = RuntimeStatus()
 
     async def submit_task(self, title: str) -> Task:
@@ -35,8 +38,9 @@ class Orchestrator:
     def describe_status(self) -> str:
         active = sum(task.status.value == "running" for task in self.tasks.tasks)
         paused = sum(task.status.value == "paused" for task in self.tasks.tasks)
+        total = len(self.tasks.tasks)
         return (
             f"{self.status.name} v{self.status.version} | mode={self.status.mode} | "
-            f"local_only={self.status.local_only} | active_tasks={active} | "
-            f"paused_tasks={paused}"
+            f"local_only={self.status.local_only} | saved_tasks={total} | "
+            f"active_tasks={active} | paused_tasks={paused}"
         )
