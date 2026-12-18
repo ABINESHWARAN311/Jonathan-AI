@@ -28,9 +28,16 @@ class BrowserController:
     """Own one persistent Chrome session and reuse its active page."""
 
     def __init__(self, profile_dir: Path | None = None) -> None:
+        default_chrome_data = Path(
+            os.environ.get(
+                "LOCALAPPDATA",
+                str(Path.home() / "AppData" / "Local"),
+            )
+        ) / "Google" / "Chrome" / "User Data"
         self.profile_dir = profile_dir or Path(
-            os.environ.get("JONATHAN_BROWSER_PROFILE", "D:/Jonathan/browser-profile")
+            os.environ.get("JONATHAN_BROWSER_PROFILE", str(default_chrome_data))
         )
+        self.chrome_profile = os.environ.get("JONATHAN_CHROME_PROFILE", "Default")
         self._playwright = None
         self._context: Any | None = None
         self._page: Any | None = None
@@ -54,7 +61,7 @@ class BrowserController:
                     channel="chrome",
                     headless=False,
                     no_viewport=True,
-                    args=["--start-maximized"],
+                    args=["--start-maximized", f"--profile-directory={self.chrome_profile}"],
                 )
             except Exception:
                 self._playwright.stop()
