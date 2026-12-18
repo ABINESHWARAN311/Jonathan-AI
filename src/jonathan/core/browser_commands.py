@@ -50,7 +50,7 @@ def parse_browser_command(text: str) -> BrowserCommand | None:
     for prefix in ("search youtube for ", "search for ", "search youtube ", "search "):
         if value.startswith(prefix):
             query = raw[len(prefix):].strip()
-            query = re.sub(r"\\s+(?:in|on)\\s+youtube$", "", query, flags=re.I).strip()
+            query = re.sub(r"\s+(?:in|on)\s+youtube$", "", query, flags=re.I).strip()
             if query:
                 return BrowserCommand("youtube_search", query)
             return None
