@@ -1,0 +1,100 @@
+"""Command-line bootstrap used until the Windows HUD is introduced."""
+
+from __future__ import annotations
+
+import asyncio
+
+from jonathan import __version__
+from jonathan.config import Settings
+from jonathan.core.orchestrator import Orchestrator
+
+
+HELP_TEXT = """Commands:
+  help              Show this help
+  status            Show Jonathan runtime status
+  tasks             List tasks known in this session
+  task <description> Create and start a local task
+  pause <task-id>   Pause a running task
+  resume <task-id>  Resume a paused task
+  complete <task-id> Complete a running task
+  quit              Exit Jonathan
+"""
+
+
+async def run_shell() -> None:
+    settings = Settings.load()
+    settings.ensure_directories()
+    orchestrator = Orchestrator()
+
+    print(f"Jonathan v{__version__} — NOVA foundation")
+    print("Local foundation mode. No microphone, screen capture, or network access is active.")
+    print("Type 'help' to see available commands.\n")
+
+    while True:
+        try:
+            command = await asyncio.to_thread(input, "You > ")
+        except (EOFError, KeyboardInterrupt):
+            print("\nJonathan > Shutting down.")
+            return
+
+        command = command.strip()
+        if not command:
+            continue
+
+        if command.lower() in {"quit", "exit"}:
+            print("Jonathan > See you soon.")
+            return
+        if command.lower() == "help":
+            print(HELP_TEXT)
+            continue
+        if command.lower() == "status":
+            print(f"Jonathan > {orchestrator.describe_status()}")
+            continue
+        if command.lower() == "tasks":
+            if not orchestrator.tasks.tasks:
+                print("Jonathan > No tasks in this session.")
+            for task in orchestrator.tasks.tasks:
+                print(f"{task.task_id} | {task.status.value:<10} | {task.title}")
+            continue
+        if command.lower().startswith("task "):
+            title = command[5:].strip()
+            try:
+                task = await orchestrator.submit_task(title)
+            except ValueError as exc:
+                print(f"Jonathan > {exc}")
+            else:
+                print(f"Jonathan > Started: {task.title}")
+                print(f"Task ID: {task.task_id}")
+            continue
+
+        parts = command.split(maxsplit=1)
+        if len(parts) == 2 and parts[0].lower() in {"pause", "resume", "complete"}:
+            action, raw_id = parts
+            try:
+                from uuid import UUID
+
+                task_id = UUID(raw_id)
+                manager = orchestrator.tasks
+                if action.lower() == "pause":
+                    task = await manager.pause(task_id)
+                elif action.lower() == "resume":
+                    task = await manager.start(task_id)
+                else:
+                    task = await manager.complete(task_id)
+                print(f"Jonathan > {task.title}: {task.status.value}")
+            except (ValueError, KeyError, RuntimeError) as exc:
+                print(f"Jonathan > Could not {action.lower()} task: {exc}")
+            continue
+
+        print("Jonathan > I don't have that capability yet. Type 'help' for supported commands.")
+
+
+def main() -> None:
+    try:
+        asyncio.run(run_shell())
+    except KeyboardInterrupt:
+        print("\nJonathan > Shutting down.")
+
+
+if __name__ == "__main__":
+    main()
