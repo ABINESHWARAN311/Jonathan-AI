@@ -33,7 +33,7 @@ class LocalLLM:
         except ImportError as exc:
             raise ModelUnavailableError(
                 "The local inference runtime is not installed. Install it with "
-                "'python -m pip install -e ".[local-llm]"'."
+                "'python -m pip install -e .[local-llm]'."
             ) from exc
 
         try:
