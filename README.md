@@ -24,7 +24,7 @@ This repository contains the first runnable foundation:
 - Basic orchestrator and interactive shell
 - Unit tests and CI workflow
 
-Voice, local model runtimes, the Windows HUD, screen perception, and browser automation will be added in later milestones.
+An optional local GGUF intent-understanding layer is now wired into free-form shell requests. It loads lazily through llama.cpp; the current desktop executor still supports only allowlisted open actions. Voice, the Windows HUD, screen perception, and interactive browser automation remain future milestones.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
 python -m pip install --upgrade pip
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,local-llm]"
 
 python -m jonathan
 ```
@@ -59,6 +59,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 - `status` — show runtime and task status
 - `tasks` — list saved tasks
 - `open youtube`, `open gmail`, `open chrome`, or `open <URL>` — launch an approved destination
+- Free-form requests — interpreted by the local GGUF model when installed; only supported, validated actions execute
 - `show <task-id>` — inspect a task's checkpoint and history
 - `quit` — exit Jonathan
 
