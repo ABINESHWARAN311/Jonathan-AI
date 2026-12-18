@@ -18,7 +18,9 @@ This repository contains the first runnable foundation:
 
 - Python package and command-line entry point
 - Typed asynchronous event bus
-- Task lifecycle with pause, resume, cancellation, and checkpoints
+- SQLite-backed task lifecycle with pause, resume, cancellation, and checkpoints
+- Safe restart recovery: tasks that were running at shutdown are restored as paused
+- Rotating local diagnostic logs
 - Basic orchestrator and interactive shell
 - Unit tests and CI workflow
 
@@ -55,7 +57,8 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 
 - `help` — list commands
 - `status` — show runtime and task status
-- `tasks` — list known tasks
+- `tasks` — list saved tasks
+- `show <task-id>` — inspect a task's checkpoint and history
 - `quit` — exit Jonathan
 
 ## Run tests
@@ -72,7 +75,8 @@ src/jonathan/
   config.py              # Local configuration
   core/
     events.py            # Typed event bus
-    task_manager.py      # Checkpointable task lifecycle
+    task_manager.py      # Persistent, checkpointable task lifecycle
+    task_store.py        # Versioned SQLite task repository
     orchestrator.py      # Jonathan's coordination layer
 tests/
 .github/workflows/
@@ -80,7 +84,7 @@ tests/
 
 ## Data and privacy
 
-Runtime state is stored under the user's local application data directory (or the path selected through `JONATHAN_DATA_DIR`). No microphone or screen capture is started by this foundation. No network connection or external AI API is used by the current code.
+Runtime state is stored in a local SQLite database under the user's local application data directory (or the path selected through `JONATHAN_DATA_DIR`). Logs rotate locally in the same data directory. Running tasks are paused on startup so no interrupted action is automatically replayed. No microphone or screen capture is started by this foundation. No network connection or external AI API is used by the current code.
 
 Do not commit model weights, API tokens, browser profiles, screenshots, recordings, personal documents, or local runtime databases.
 
